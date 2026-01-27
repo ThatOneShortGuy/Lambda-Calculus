@@ -4,5 +4,9 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-anyhow = "1.0.*"
-winnow = "0.7.*"
+annotate-snippets = "0.12.10"
+winnow = { version = "0.7.*" }
+
+[features]
+# default = ["debug"]
+debug = ["winnow/debug"]
