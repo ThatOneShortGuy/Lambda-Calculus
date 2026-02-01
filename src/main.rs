@@ -2,6 +2,7 @@ mod error;
 mod parser;
 use std::{collections::HashMap, error::Error, fmt::Display};
 
+use const_format::formatcp;
 use winnow::{LocatingSlice, Parser, combinator::eof, error::StrContextValue};
 
 use crate::{error::TermError, parser::parse_term};
@@ -35,21 +36,30 @@ impl<'s> Term<'s> {
             Term::Paren(expr1, expr2) => match *expr1 {
                 Term::Fun(var, term) => {
                     if let Some(var) = binding_variables.insert(var, *expr2.clone()) {
-                        return Err(format!("Duplicate variable definitions `{var}` found"));
+                        return Err(format!(
+                            "Duplicate variable definitions `{var}` found from applied paren"
+                        ));
                     };
                     let result = term._beta_reduce(binding_variables);
                     binding_variables.remove(var).expect("Should remove the variable, something has gone catastrophically wrong with my assumptions otherwise");
                     result
                 }
-                other => other._beta_reduce(binding_variables),
+                other => Ok(Self::paren(
+                    other._beta_reduce(binding_variables)?,
+                    expr2._beta_reduce(binding_variables)?,
+                )),
             },
             Term::Var(s) => Ok(binding_variables
                 .get(s)
                 .map(|t| t.to_owned())
                 .unwrap_or(Term::var(s))),
             Term::Fun(s, expr) => {
-                if let Some(var) = binding_variables.get(s) {
-                    return Err(format!("Duplicate variable definitions `{var}` found"));
+                // On variable name collision, use the most recently defined variable name
+                if let Some(term) = binding_variables.remove(s) {
+                    let result = Term::fun(s, expr._beta_reduce(binding_variables)?);
+                    binding_variables.insert(s, term);
+
+                    return Ok(result);
                 }
                 Ok(Term::fun(s, expr._beta_reduce(binding_variables)?))
             }
@@ -89,10 +99,14 @@ impl<'s> Display for Term<'s> {
     }
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let l = "(λx.b x)";
+pub const TRUE: &'static str = "λa.λb.a";
+pub const FALSE: &'static str = "λa.λb.b";
+pub const NOT: &'static str = formatcp!("λx.((x {FALSE}) {TRUE})");
 
-    let t = match Term::try_from(l) {
+fn main() -> Result<(), Box<dyn Error>> {
+    let l = formatcp!("({NOT} {TRUE})");
+
+    let mut t = match Term::try_from(l) {
         Ok(t) => t,
         Err(e) => {
             panic!("{}", e.to_string())
@@ -100,7 +114,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
 
     println!("{t}");
-    println!("{}", t.beta_reduce()?);
+    loop {
+        let new_t = t.clone().beta_reduce()?;
+
+        if new_t == t {
+            break;
+        }
+        println!("{new_t}");
+
+        t = new_t;
+    }
 
     Ok(())
 }

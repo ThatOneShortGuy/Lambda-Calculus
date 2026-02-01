@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 annotate-snippets = "0.12.10"
+const_format = { version = "0.2.35", features = ["rust_1_83"] }
 winnow = { version = "0.7.*" }
 
 [features]

@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use winnow::{
     LocatingSlice, ModalResult, Parser,
-    ascii::{alpha1, multispace0, multispace1, space0},
+    ascii::{alphanumeric1, multispace0, multispace1, space0},
     combinator::{alt, cut_err, fail, trace},
     error::{ParserError, StrContext, StrContextValue},
     stream::{AsChar, Stream, StreamIsPartial},
@@ -11,7 +11,7 @@ use winnow::{
 use crate::Term;
 
 pub fn parse_str<'s>(input: &mut LocatingSlice<&'s str>) -> ModalResult<(&'s str, Range<usize>)> {
-    trace("parse_str", alpha1.with_span()).parse_next(input)
+    trace("parse_str", alphanumeric1.with_span()).parse_next(input)
 }
 
 pub fn spaced<Input, Output, Error, ParseNext>(
